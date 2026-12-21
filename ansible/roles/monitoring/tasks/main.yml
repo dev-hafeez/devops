@@ -23,6 +23,7 @@
     dest: "{{ app_dir }}"
     version: "{{ repo_branch }}"
     update: true
+    force: true # discard generated files (e.g. templated prometheus.yml) so re-runs don't fail
   become: true
   become_user: "{{ deploy_user }}"
 
