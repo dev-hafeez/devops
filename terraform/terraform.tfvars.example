@@ -28,5 +28,5 @@ root_volume_size            = 40
 monitoring_root_volume_size = 20
 
 # Docker Hub is the primary registry (placeholder until username is known).
-dockerhub_username = "your-dockerhub-username"
+dockerhub_username = "haphice"
 image_tag          = "latest"

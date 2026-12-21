@@ -31,7 +31,7 @@
 //   Jenkins host port convention: 8081 (app frontend stays on 8080).
 //
 // Hosting / registry notes (Abdul's setup):
-//   Repo: github.com/dev-hafeez/devops-semester-project (not pushed by CI setup).
+//   Repo: github.com/dev-hafeez/devops (not pushed by CI setup).
 //   Docker Hub is the PRIMARY registry — DOCKERHUB_USERNAME stays a variable/
 //   secret (username not hardcoded); ECR is alternative/optional and is only
 //   pushed to when AWS_ACCOUNT_ID/AWS_REGION are configured.
@@ -67,7 +67,7 @@ pipeline {
         //   ${DOCKERHUB_USERNAME}/devops-backend:${IMAGE_TAG}
         //   ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/devops-frontend|backend
         // Tag = git short SHA, plus a moving `latest` tag.
-        DOCKERHUB_USERNAME = "${env.DOCKERHUB_USERNAME ?: 'your-dockerhub-username'}"
+        DOCKERHUB_USERNAME = "${env.DOCKERHUB_USERNAME ?: 'haphice'}"
         AWS_ACCOUNT_ID     = "${env.AWS_ACCOUNT_ID ?: ''}"
         AWS_REGION         = "${env.AWS_REGION ?: 'us-east-1'}"
         EC2_HOST           = "${env.EC2_HOST ?: ''}"

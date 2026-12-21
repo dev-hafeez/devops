@@ -40,7 +40,7 @@ screenshots/NN-name.png
 ## Module 1 — Git / GitHub
 
 - [ ] `01-github-repo.png` — GitHub repo home:
-  `https://github.com/dev-hafeez/devops-semester-project` (README rendered,
+  `https://github.com/dev-hafeez/devops` (README rendered,
   file tree visible).
 - [ ] `02-github-branches.png` — Branches page showing `main`, `dev` and at
   least one `feature/*` branch.

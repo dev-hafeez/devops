@@ -206,10 +206,10 @@ For the later sections, as needed:
 ## Quickstart — local with Docker Compose
 
 ```bash
-git clone https://github.com/dev-hafeez/devops-semester-project.git
-cd devops-semester-project
+git clone https://github.com/dev-hafeez/devops.git
+cd devops
 # If you are setting this repo up locally for the first time instead:
-#   git remote add origin https://github.com/dev-hafeez/devops-semester-project.git
+#   git remote add origin https://github.com/dev-hafeez/devops.git
 
 cp .env.example .env        # then edit .env: set real POSTGRES_PASSWORD / JWT_SECRET
 docker compose up --build

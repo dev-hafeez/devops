@@ -23,7 +23,7 @@ spec:
         - name: frontend
           # Placeholder Docker Hub username — replace it, or override via the
           # images transformer in kustomization.yaml (preferred).
-          image: your-dockerhub-username/devops-frontend:latest
+          image: haphice/devops-frontend:latest
           imagePullPolicy: Always
           ports:
             - name: http

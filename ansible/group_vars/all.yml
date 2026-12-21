@@ -1,13 +1,13 @@
 ---
 # Shared variables for all hosts. No real secrets here — use Ansible Vault
 # (see README.md) for postgres_password / jwt_secret / grafana_admin_password.
-repo_url: "https://github.com/dev-hafeez/devops-semester-project.git"
+repo_url: "https://github.com/dev-hafeez/devops.git"
 repo_branch: main
 app_dir: /opt/devops-app
 deploy_user: ubuntu
 
 # Docker Hub is the primary registry; replace the placeholder username.
-dockerhub_username: your-dockerhub-username
+dockerhub_username: haphice
 image_tag: latest
 frontend_image: "{{ dockerhub_username }}/devops-frontend:{{ image_tag }}"
 backend_image: "{{ dockerhub_username }}/devops-backend:{{ image_tag }}"

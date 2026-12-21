@@ -22,13 +22,13 @@ resources:
   - hpa.yaml
 # Replace the placeholder Docker Hub username here (single place) — or from
 # the CLI, e.g. in CI:  kustomize edit set image \
-#   your-dockerhub-username/devops-backend=<user>/devops-backend:<tag>
+#   haphice/devops-backend=<user>/devops-backend:<tag>
 images:
-  - name: your-dockerhub-username/devops-frontend
-    newName: your-dockerhub-username/devops-frontend
+  - name: haphice/devops-frontend
+    newName: haphice/devops-frontend
     newTag: latest
-  - name: your-dockerhub-username/devops-backend
-    newName: your-dockerhub-username/devops-backend
+  - name: haphice/devops-backend
+    newName: haphice/devops-backend
     newTag: latest
 labels:
   - pairs:

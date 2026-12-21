@@ -78,7 +78,7 @@ variable "monitoring_root_volume_size" {
 variable "dockerhub_username" {
   description = "Docker Hub username that owns the devops-frontend / devops-backend images (used by the optional ECS task definitions). Replace the placeholder."
   type        = string
-  default     = "your-dockerhub-username"
+  default     = "haphice"
 }
 
 variable "image_tag" {

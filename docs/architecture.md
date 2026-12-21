@@ -5,8 +5,8 @@ items) with CI/CD, automated tests, DevSecOps scanning, and monitoring that
 is **separate from CI/CD**. Demo login: `demo@example.com` / `demo1234`
 (local/classroom only — rotate before any real deployment).
 
-- GitHub repo: `dev-hafeez/devops-semester-project`
-  (`https://github.com/dev-hafeez/devops-semester-project.git`)
+- GitHub repo: `dev-hafeez/devops`
+  (`https://github.com/dev-hafeez/devops.git`)
 - Primary registry: **Docker Hub** — `${DOCKERHUB_USERNAME}/devops-frontend:${IMAGE_TAG}`,
   `${DOCKERHUB_USERNAME}/devops-backend:${IMAGE_TAG}`
   (`DOCKERHUB_USERNAME` is a placeholder until set in `.env` / CI secrets).
@@ -20,7 +20,7 @@ is **separate from CI/CD**. Demo login: `demo@example.com` / `demo1234`
 
 ```mermaid
 flowchart LR
-    DEV["Developer"] -->|"push / pull request<br/>main · dev · feature/*"| GH["GitHub<br/>dev-hafeez/devops-semester-project"]
+    DEV["Developer"] -->|"push / pull request<br/>main · dev · feature/*"| GH["GitHub<br/>dev-hafeez/devops"]
 
     subgraph CICD["CI/CD (Jenkins and/or GitHub Actions)"]
         direction TB
@@ -85,7 +85,7 @@ Prometheus `30900`); the app is in namespace `devops-app`
 | Frontend | React + Vite, nginx | `frontend/`, `:8080` | Login, add item, list items |
 | Backend | Node.js / Express | `backend/`, `:4000` | REST API, JWT auth, `/health`, `/metrics` |
 | Database | PostgreSQL | `:5432` | Users + items, demo user seeded |
-| Source control | Git, GitHub | `dev-hafeez/devops-semester-project` | `main`/`dev`/`feature/*`, PRs |
+| Source control | Git, GitHub | `dev-hafeez/devops` | `main`/`dev`/`feature/*`, PRs |
 | CI/CD | Jenkins, GitHub Actions | `Jenkinsfile`, `.github/workflows/ci-cd.yml` | Same stage order in both |
 | Code quality | SonarQube | `:9000`, `sonar-project.properties` | Quality gate after checkout |
 | Image security | Trivy | CI stage | Fail pipeline on CRITICAL |

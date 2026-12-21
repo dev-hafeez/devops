@@ -28,7 +28,7 @@ spec:
         - name: backend
           # Placeholder Docker Hub username — replace it, or override via the
           # images transformer in kustomization.yaml (preferred).
-          image: your-dockerhub-username/devops-backend:latest
+          image: haphice/devops-backend:latest
           imagePullPolicy: Always
           ports:
             - name: http

@@ -1,7 +1,7 @@
 # Contributing
 
-Repo: `dev-hafeez/devops-semester-project`
-(`https://github.com/dev-hafeez/devops-semester-project.git`)
+Repo: `dev-hafeez/devops`
+(`https://github.com/dev-hafeez/devops.git`)
 
 ## Branch model
 
@@ -26,7 +26,7 @@ prefer; the flow is the same.
    git checkout -b feature/<short-name>
    ```
    First-time local setup of this repo:
-   `git remote add origin https://github.com/dev-hafeez/devops-semester-project.git`
+   `git remote add origin https://github.com/dev-hafeez/devops.git`
 2. **Work in small commits** with clear messages. Conventional prefixes are
    welcome: `feat:`, `fix:`, `docs:`, `ci:`, `test:`, `chore:`.
 3. **Test before pushing**

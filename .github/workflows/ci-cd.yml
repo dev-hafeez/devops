@@ -25,7 +25,7 @@
 #         Grafana 3000, Jenkins 8081, SonarQube 9000, Prometheus 9090.
 #
 # Hosting / registry notes (Abdul's setup):
-#   Repo: github.com/dev-hafeez/devops-semester-project.
+#   Repo: github.com/dev-hafeez/devops.
 #   Docker Hub is the PRIMARY registry (DOCKERHUB_USERNAME is a secret, not
 #   hardcoded); ECR is alternative/optional, pushed only when the AWS
 #   variables are configured. Free-tier EC2: app/CI host m7i-flex.large

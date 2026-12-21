@@ -12,10 +12,10 @@ app and of CI/CD.
 | Prometheus | `monitoring`| NodePort     | 9090 → nodePort **30900**|
 | Grafana    | `monitoring`| NodePort     | 3000 → nodePort **30300**|
 
-Images are placeholders — `your-dockerhub-username/devops-frontend:latest` and
-`your-dockerhub-username/devops-backend:latest`. Replace the username once in
-the `images:` transformer in `kustomization.yaml` (or with
-`kustomize edit set image ...` in CI).
+Images are `haphice/devops-frontend:latest` and
+`haphice/devops-backend:latest` on Docker Hub. CI updates the tag
+via the `images:` transformer in `kustomization.yaml`
+(or `kustomize edit set image ...`).
 
 ## Prerequisites
 

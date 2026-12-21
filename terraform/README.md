@@ -89,4 +89,4 @@ An optional S3 + DynamoDB remote backend is sketched, commented out, in
 | `allowed_ssh_cidr` | `0.0.0.0/0` | **restrict before applying** |
 | `ssh_public_key` / `key_name` | `""` | provide one of them |
 | `root_volume_size` | `40` GiB | gp3, encrypted |
-| `dockerhub_username` | `your-dockerhub-username` | placeholder, replace |
+| `dockerhub_username` | `haphice` | Docker Hub registry user |
