@@ -1,0 +1,309 @@
+# =============================================================================
+# DevOps Semester Project — GitHub Actions CI/CD (PART C)
+# -----------------------------------------------------------------------------
+# Pipeline order (shared convention):
+#   checkout -> SonarQube scan -> build images -> Trivy scan (fail CRITICAL)
+#   -> tests (backend unit + UI; fail pipeline) -> push Docker Hub + ECR
+#   -> deploy (SSH to EC2, gated by vars.DEPLOY_ENABLED + environment)
+#
+# MONITORING IS SEPARATE FROM CI/CD:
+#   This workflow must NOT deploy, restart, or reconfigure Prometheus/Grafana.
+#   Monitoring runs independently via docker-compose.monitoring.yml
+#   (Prometheus :9090, Grafana :3000). See monitoring/README.md.
+#
+# Repository configuration (Settings -> Secrets and variables -> Actions):
+#   Secrets:   DOCKERHUB_USERNAME, DOCKERHUB_TOKEN,
+#              SONAR_TOKEN, SONAR_HOST_URL            (optional: SonarQube)
+#              AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (optional: ECR/ECS)
+#              EC2_SSH_KEY, EC2_HOST, EC2_USER          (optional: deploy)
+#   Variables: AWS_ACCOUNT_ID, AWS_REGION (e.g. us-east-1),
+#              DEPLOY_ENABLED ("true" to allow the deploy job; default off)
+#
+# Images: ${DOCKERHUB_USERNAME}/devops-frontend|backend:<git-short-sha> + latest
+#         ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/devops-frontend|backend
+# Ports:  frontend 8080, backend 4000 (/health, /metrics),
+#         Grafana 3000, Jenkins 8081, SonarQube 9000, Prometheus 9090.
+#
+# Hosting / registry notes (Abdul's setup):
+#   Repo: github.com/dev-hafeez/devops-semester-project.
+#   Docker Hub is the PRIMARY registry (DOCKERHUB_USERNAME is a secret, not
+#   hardcoded); ECR is alternative/optional, pushed only when the AWS
+#   variables are configured. Free-tier EC2: app/CI host m7i-flex.large
+#   (8 GiB RAM — cap Jenkins heap ~2 GiB, SonarQube ~2-3 GiB, add swap),
+#   monitoring on a separate t3.small. See Jenkinsfile header for details.
+# =============================================================================
+
+name: CI/CD
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main]
+
+# Cancel superseded runs on the same ref (PRs especially).
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FRONTEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/devops-frontend
+  BACKEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/devops-backend
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1) SonarQube static analysis.
+  #    Note on the secrets check: the `secrets` context is NOT available in
+  #    job/step `if:` conditions, so the documented pattern is to map the
+  #    secret into `env:` first and test the env var. When SONAR_TOKEN is
+  #    absent (forks, fresh clones) the scan step is skipped, not failed,
+  #    so the rest of CI still runs. Configure the secret to enable the gate.
+  # ---------------------------------------------------------------------------
+  sonar:
+    name: SonarQube Analysis
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history improves SonarQube blame/new-code detection
+
+      - name: SonarQube scan (scanner CLI)
+        if: env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != ''
+        run: |
+          docker run --rm \
+            -e SONAR_HOST_URL="$SONAR_HOST_URL" \
+            -e SONAR_TOKEN="$SONAR_TOKEN" \
+            -v "$PWD:/usr/src" -w /usr/src \
+            sonarsource/sonar-scanner-cli:latest \
+            -Dsonar.projectKey=devops-semester-project
+
+      - name: SonarQube skipped (no SONAR_TOKEN / SONAR_HOST_URL secret)
+        if: env.SONAR_TOKEN == '' || env.SONAR_HOST_URL == ''
+        run: echo "::warning::SonarQube scan skipped — set SONAR_TOKEN and SONAR_HOST_URL secrets to enable it."
+
+  # ---------------------------------------------------------------------------
+  # 2) Build images -> Trivy scan (fail CRITICAL) -> backend tests -> UI tests
+  # ---------------------------------------------------------------------------
+  build-scan-test:
+    name: Build, Scan & Test
+    runs-on: ubuntu-latest
+    needs: sonar
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute image tag (git short SHA)
+        id: tag
+        run: echo "tag=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          load: true # keep image in local daemon for Trivy / tests
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:${{ steps.tag.outputs.tag }}
+            ${{ env.FRONTEND_IMAGE }}:latest
+
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          load: true
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ steps.tag.outputs.tag }}
+            ${{ env.BACKEND_IMAGE }}:latest
+
+      # DevSecOps gate: fail on CRITICAL vulnerabilities in either image.
+      - name: Trivy scan — frontend (fail on CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.FRONTEND_IMAGE }}:${{ steps.tag.outputs.tag }}
+          format: table
+          severity: CRITICAL
+          exit-code: '1'
+          output: trivy-frontend.txt
+
+      - name: Trivy scan — backend (fail on CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.BACKEND_IMAGE }}:${{ steps.tag.outputs.tag }}
+          format: table
+          severity: CRITICAL
+          exit-code: '1'
+          output: trivy-backend.txt
+
+      - name: Backend unit tests
+        working-directory: backend
+        run: |
+          npm ci || npm install --no-audit --no-fund
+          npm test
+
+      # UI tests against the real compose stack (frontend :8080, backend :4000).
+      # Monitoring compose file is deliberately NOT started here.
+      - name: Start app stack (docker compose)
+        run: docker compose -f docker-compose.yml up -d --build
+
+      - name: Wait for backend /health and frontend
+        run: |
+          for i in $(seq 1 30); do curl -sf http://localhost:4000/health && break; sleep 2; done
+          curl -sf http://localhost:4000/health
+          for i in $(seq 1 30); do curl -sf http://localhost:8080 >/dev/null && break; sleep 2; done
+          curl -sf http://localhost:8080 >/dev/null
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Playwright UI tests
+        working-directory: tests/playwright
+        env:
+          BASE_URL: http://localhost:8080
+          CI: 'true'
+        run: |
+          npm ci || npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: Upload test & scan reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ steps.tag.outputs.tag }}
+          path: |
+            trivy-frontend.txt
+            trivy-backend.txt
+            tests/playwright/playwright-report/
+            tests/playwright/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Tear down app stack
+        if: always()
+        run: docker compose -f docker-compose.yml down -v
+
+  # ---------------------------------------------------------------------------
+  # 3) Push to Docker Hub (and ECR when AWS variables are set).
+  #    Only on pushes to main — never from pull requests or dev.
+  # ---------------------------------------------------------------------------
+  push:
+    name: Push Images
+    runs-on: ubuntu-latest
+    needs: build-scan-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute image tag (git short SHA)
+        id: tag
+        run: echo "tag=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build & push frontend (Docker Hub)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:${{ steps.tag.outputs.tag }}
+            ${{ env.FRONTEND_IMAGE }}:latest
+
+      - name: Build & push backend (Docker Hub)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ steps.tag.outputs.tag }}
+            ${{ env.BACKEND_IMAGE }}:latest
+
+      # --- Amazon ECR (optional: only when AWS variables are configured) ---
+      - name: Configure AWS credentials
+        if: vars.AWS_ACCOUNT_ID != '' && vars.AWS_REGION != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        if: vars.AWS_ACCOUNT_ID != '' && vars.AWS_REGION != ''
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build & push frontend (ECR)
+        if: vars.AWS_ACCOUNT_ID != '' && vars.AWS_REGION != ''
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          tags: |
+            ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com/devops-frontend:${{ steps.tag.outputs.tag }}
+            ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com/devops-frontend:latest
+
+      - name: Build & push backend (ECR)
+        if: vars.AWS_ACCOUNT_ID != '' && vars.AWS_REGION != ''
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com/devops-backend:${{ steps.tag.outputs.tag }}
+            ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com/devops-backend:latest
+
+  # ---------------------------------------------------------------------------
+  # 4) Deploy to EC2 over SSH.
+  #    Gated three ways: needs `push` (main only), the `production`
+  #    environment (add required reviewers in Settings -> Environments),
+  #    and vars.DEPLOY_ENABLED == 'true'. Deploys the APP compose stack
+  #    only — monitoring is separate from CI/CD and is never touched here.
+  #    Kubernetes alternative: replace the SSH script with
+  #      kubectl set image deployment/frontend frontend=$FRONTEND_IMAGE:$TAG
+  #      kubectl set image deployment/backend  backend=$BACKEND_IMAGE:$TAG
+  # ---------------------------------------------------------------------------
+  deploy:
+    name: Deploy to EC2
+    runs-on: ubuntu-latest
+    needs: push
+    if: vars.DEPLOY_ENABLED == 'true'
+    environment:
+      name: production
+      url: http://${{ secrets.EC2_HOST }}:8080
+    env:
+      IMAGE_TAG: ${{ needs.push.outputs.tag }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - name: SSH deploy (docker compose pull + up, app stack only)
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/ec2_key
+          chmod 600 ~/.ssh/ec2_key
+          ssh -i ~/.ssh/ec2_key -o StrictHostKeyChecking=no \
+            "$EC2_USER@$EC2_HOST" \
+            "cd ~/devops-semester-project && \
+             IMAGE_TAG=$IMAGE_TAG DOCKERHUB_USERNAME=$DOCKERHUB_USERNAME \
+             docker compose -f docker-compose.yml pull && \
+             IMAGE_TAG=$IMAGE_TAG DOCKERHUB_USERNAME=$DOCKERHUB_USERNAME \
+             docker compose -f docker-compose.yml up -d && \
+             curl -sf http://localhost:4000/health"
+          rm -f ~/.ssh/ec2_key

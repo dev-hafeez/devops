@@ -1,0 +1,16 @@
+# Grafana dashboard provisioning — loads every JSON dashboard in
+# /var/lib/grafana/dashboards (bind-mount of monitoring/grafana/dashboards/
+# in docker-compose.monitoring.yml) into the "DevOps" folder.
+apiVersion: 1
+
+providers:
+  - name: devops-dashboards
+    orgId: 1
+    folder: DevOps
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

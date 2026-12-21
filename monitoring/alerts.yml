@@ -1,0 +1,64 @@
+# Alert rules — loaded via rule_files in prometheus.yml.
+# View firing/pending alerts at http://localhost:9090/alerts.
+# Backend metric contract: http_requests_total{method,route,status} on /metrics.
+
+groups:
+  - name: app-alerts
+    rules:
+      - alert: AppDown
+        expr: up{job="backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backend is down ({{ $labels.instance }})"
+          description: "Prometheus cannot scrape backend /metrics for >1m. Check the backend container and http://localhost:4000/health."
+
+      - alert: BackendHighErrorRate
+        # >5% of requests are 5xx over 5m (only meaningful with traffic,
+        # hence the denominator guard via `and` on total request rate).
+        expr: |
+          (
+            sum(rate(http_requests_total{status=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total[5m]))
+          ) > 0.05
+          and sum(rate(http_requests_total[5m])) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Backend 5xx error rate above 5%"
+          description: "5xx ratio is {{ $value | humanizePercentage }} over the last 5 minutes."
+
+  - name: host-alerts
+    rules:
+      - alert: HighCpuUsage
+        expr: |
+          100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Host CPU usage above 80% for 5m"
+          description: "Average CPU utilisation is {{ $value | humanize }}%. On the 8 GiB free-tier app/CI host check Jenkins/SonarQube/build load first."
+
+      - alert: HighMemoryUsage
+        expr: |
+          (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Host memory usage above 85% for 5m"
+          description: "Memory utilisation is {{ $value | humanize }}%. Check container limits (Jenkins/SonarQube) and swap usage."
+
+      # Optional extras — uncomment if disk pressure becomes an issue:
+      # - alert: HighDiskUsage
+      #   expr: |
+      #     (1 - (node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"}
+      #           / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"})) * 100 > 85
+      #   for: 5m
+      #   labels: { severity: warning }
+      #   annotations:
+      #     summary: "Root filesystem above 85% (Docker images/volumes?)"

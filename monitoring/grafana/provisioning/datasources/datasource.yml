@@ -1,0 +1,14 @@
+# Grafana datasource provisioning — Prometheus as the default datasource.
+# Mounted to /etc/grafana/provisioning/datasources/ by
+# docker-compose.monitoring.yml. The fixed uid "prometheus" is what the
+# provisioned dashboard (grafana/dashboards/devops-overview.json) references.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: true

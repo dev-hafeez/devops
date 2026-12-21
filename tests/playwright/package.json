@@ -1,0 +1,1 @@
+{"description":"Playwright UI tests for the DevOps semester project task manager","devDependencies":{"@playwright/test":"^1.49.0"},"name":"devops-playwright-tests","private":true,"scripts":{"report":"playwright show-report","test":"playwright test","test:headed":"playwright test --headed"},"version":"1.0.0"}
