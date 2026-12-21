@@ -1,0 +1,109 @@
+# CI / code-quality stack — separate from the app and monitoring stacks.
+# Usage: docker compose -f docker-compose.ci.yml up -d
+#   Jenkins:   http://localhost:8081  (host 8081 -> container 8080)
+#   SonarQube: http://localhost:9000
+#
+# Resource needs (approximate, for a demo host):
+#   Jenkins:   ~1 GB RAM minimum, more during builds.
+#   SonarQube: ~2 GB RAM minimum (embedded Elasticsearch).
+# SonarQube also needs vm.max_map_count >= 524288 on the Linux host:
+#   sudo sysctl -w vm.max_map_count=524288
+#
+# Free-tier sizing: limits below let CI share an m7i-flex.large
+# (2 vCPU / 8 GiB RAM + swap) with the app stack (frontend 128m +
+# backend 256m + db 512m). Jenkins 2g, SonarQube 2g, Sonar DB 512m.
+# Do not run heavy parallel builds + Sonar scans simultaneously on
+# this size; add swap (e.g. 4 GiB) as a safety net. Raise on larger hosts.
+
+name: devops-ci
+
+services:
+  jenkins:
+    image: jenkins/jenkins:2.479.1-lts-jdk17
+    ports:
+      - "8081:8080"
+      - "50000:50000"
+    environment:
+      JAVA_OPTS: -Djenkins.install.runSetupWizard=true -Xmx1024m
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      # Docker socket: lets Jenkins run `docker build` against the host
+      # daemon. This effectively grants root-equivalent access to the host,
+      # so only enable it on a trusted demo/CI machine — uncomment to use:
+      # - /var/run/docker.sock:/var/run/docker.sock
+      # Note: the jenkins user (uid 1000) also needs permission on the
+      # socket; on Linux add it to the host `docker` group or run with
+      # `group_add: ["<docker-group-gid>"]` (get the gid via:
+      # `getent group docker | cut -d: -f3`).
+    restart: unless-stopped
+    networks:
+      - ci-net
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: "1.00"
+
+  sonarqube:
+    image: sonarqube:10.6-community
+    ports:
+      - "9000:9000"
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+      # Modest JVM heaps for free-tier sizing (within the 2g container limit)
+      SONAR_WEB_JAVAOPTS: -Xmx512m -Xms128m
+      SONAR_CE_JAVAOPTS: -Xmx512m -Xms128m
+      SONAR_SEARCH_JAVAOPTS: -Xmx512m -Xms512m
+      SONAR_JDBC_URL: jdbc:postgresql://db-sonar:5432/${SONAR_DB:-sonarqube}
+      SONAR_JDBC_USERNAME: ${SONAR_DB_USER:-sonar}
+      SONAR_JDBC_PASSWORD: ${SONAR_DB_PASSWORD:-change-me-in-production}
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    depends_on:
+      db-sonar:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - ci-net
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: "1.00"
+
+  db-sonar:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_DB: ${SONAR_DB:-sonarqube}
+      POSTGRES_USER: ${SONAR_DB_USER:-sonar}
+      POSTGRES_PASSWORD: ${SONAR_DB_PASSWORD:-change-me-in-production}
+    volumes:
+      - db-sonar-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - ci-net
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.50"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SONAR_DB_USER:-sonar} -d ${SONAR_DB:-sonarqube}"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+volumes:
+  jenkins_home:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:
+  db-sonar-data:
+
+networks:
+  ci-net:
+    name: ci-net
+    driver: bridge

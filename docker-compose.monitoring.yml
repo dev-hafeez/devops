@@ -1,0 +1,121 @@
+# Monitoring stack — SEPARATE from the app stack (own project name + network),
+# per project requirement that Prometheus/Grafana run separately from CI/CD
+# and from the application compose file.
+# Usage: docker compose -f docker-compose.monitoring.yml up -d
+#   Grafana:    http://localhost:3000  (admin / change-me-in-production)
+#   Prometheus: http://localhost:9090
+#
+# Backend scrape target: monitoring/prometheus.yml (written separately)
+# scrapes host.docker.internal:4000/metrics. That works because the app
+# stack publishes backend on host port 4000 (see docker-compose.yml), and
+# each service below maps host.docker.internal to the host gateway via
+# extra_hosts (required on Linux; built-in on Docker Desktop).
+# If you run the backend elsewhere, update the scrape target accordingly.
+#
+# Free-tier sizing: limits below fit a t3.small monitoring EC2 instance
+# (2 GiB RAM + swap recommended). Prometheus 512m, Grafana 256m,
+# node-exporter 64m, cAdvisor 256m. Raise retention/limits on larger hosts.
+
+name: devops-monitoring
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    networks:
+      - monitoring-net
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.50"
+
+  grafana:
+    image: grafana/grafana:11.2.2
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-in-production}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - monitoring-net
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.50"
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    command:
+      - --path.rootfs=/host
+    ports:
+      - "9100:9100"
+    volumes:
+      - /:/host:ro,rslave
+    restart: unless-stopped
+    networks:
+      - monitoring-net
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: "0.25"
+
+  # cAdvisor: container metrics. It needs privileged mode and host mounts,
+  # which is risky on a shared/production host — acceptable for a local /
+  # semester-project demo. Remove this service if your host forbids
+  # privileged containers; Prometheus/Grafana still work without it.
+  # Host port 8082 avoids clashing with frontend (8080) and Jenkins (8081).
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    privileged: true
+    devices:
+      - /dev/kmsg
+    ports:
+      - "8082:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    restart: unless-stopped
+    networks:
+      - monitoring-net
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.50"
+
+volumes:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  monitoring-net:
+    name: monitoring-net
+    driver: bridge

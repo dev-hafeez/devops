@@ -1,0 +1,105 @@
+# Main application stack: frontend (8080) + backend (4000) + PostgreSQL (5432)
+# Usage: docker compose up --build
+# Monitoring and CI are separate stacks (docker-compose.monitoring.yml /
+# docker-compose.ci.yml) so they can run independently of the app.
+# Override placeholders via a local .env file or shell environment; never
+# commit real secrets. Docker Hub is the primary registry; set
+# DOCKERHUB_USERNAME to your Docker Hub username before pushing.
+#
+# Free-tier sizing: resource limits below keep the app stack small so it
+# fits alongside CI on an m7i-flex.large (2 vCPU / 8 GiB RAM + swap) EC2
+# instance (AWS free-tier/credits). Frontend 128m + backend 256m + db 512m
+# leaves headroom for Jenkins/SonarQube. Raise limits on larger hosts.
+
+name: devops-app
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ${DOCKERHUB_USERNAME:-your-dockerhub-username}/devops-frontend:${IMAGE_TAG:-latest}
+    ports:
+      - "8080:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app-net
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.50"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ${DOCKERHUB_USERNAME:-your-dockerhub-username}/devops-backend:${IMAGE_TAG:-latest}
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: "4000"
+      DATABASE_URL: postgres://${POSTGRES_USER:-taskuser}:${POSTGRES_PASSWORD:-change-me-in-production}@db:5432/${POSTGRES_DB:-taskdb}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      DEMO_USER_EMAIL: ${DEMO_USER_EMAIL:-demo@example.com}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-demo1234}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app-net
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.50"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  db:
+    image: postgres:16.4-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-taskdb}
+      POSTGRES_USER: ${POSTGRES_USER:-taskuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-in-production}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - app-net
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.50"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-taskuser} -d ${POSTGRES_DB:-taskdb}"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+volumes:
+  db-data:
+
+networks:
+  app-net:
+    name: app-net
+    driver: bridge

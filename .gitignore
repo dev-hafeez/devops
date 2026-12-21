@@ -1,0 +1,67 @@
+# --- Secrets / environment ---------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials
+credentials.json
+
+# --- Node / frontend ----------------------------------------------------------
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+dist/
+frontend/dist/
+build/
+.npm/
+coverage/
+*.log
+npm-debug.log*
+
+# --- Python (Selenium / Pylenium) ---------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# --- Terraform ----------------------------------------------------------------
+terraform/.terraform/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+.terraformrc
+terraform.rc
+
+# --- Ansible ------------------------------------------------------------------
+ansible/inventory.ini
+*.retry
+
+# --- Test reports / artifacts (keep screenshots/, ignore generated reports) ---
+test-results/
+playwright-report/
+blob-report/
+tests/playwright/test-results/
+tests/playwright/playwright-report/
+tests/selenium/reports/
+tests/pylenium/reports/
+htmlcov/
+.coverage
+# NOTE: screenshots/ is intentionally NOT ignored — evidence screenshots
+# (screenshots/NN-name.png) are part of the submission. screenshots/.gitkeep
+# keeps the folder in git before any screenshots are added.
+
+# --- Docker / misc -------------------------------------------------------------
+docker-compose.override.yml
+
+# --- Editors / OS ---------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

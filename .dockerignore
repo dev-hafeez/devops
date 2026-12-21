@@ -1,0 +1,26 @@
+# Root .dockerignore — keeps build contexts small and secrets out of images.
+# (frontend/ and backend/ may also have their own .dockerignore files.)
+.git
+.github
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+node_modules
+**/node_modules
+dist
+**/dist
+coverage
+test-results
+playwright-report
+screenshots
+docs
+terraform
+ansible
+k8s
+monitoring
+tests
+scripts
+*.md
+.DS_Store
