@@ -289,7 +289,7 @@ jobs:
     if: vars.DEPLOY_ENABLED == 'true'
     environment:
       name: production
-      url: http://${{ secrets.EC2_HOST }}:8080
+      url: http://${{ vars.EC2_HOST }}:8080
     env:
       IMAGE_TAG: ${{ needs.push.outputs.tag }}
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
