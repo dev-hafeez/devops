@@ -144,9 +144,9 @@ resource "aws_security_group" "app" {
   # frontend proxies /api internally. It is opened only to the monitoring
   # security group so the separate Prometheus host can scrape /metrics.
   ingress {
-    description     = "Backend /metrics scrape from monitoring server only"
-    from_port       = 4000
-    to_port         = 4000
+    description     = "Backend /metrics NodePort scrape from monitoring server only"
+    from_port       = 30400
+    to_port         = 30400
     protocol        = "tcp"
     security_groups = [aws_security_group.monitoring.id]
   }

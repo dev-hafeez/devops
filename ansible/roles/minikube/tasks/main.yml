@@ -27,6 +27,8 @@
   ansible.builtin.command: >-
     minikube start --driver=docker
     --memory={{ minikube_memory_mb }} --cpus={{ minikube_cpus }}
+    --ports={{ frontend_nodeport }}:{{ frontend_nodeport }}
+    --ports={{ backend_nodeport }}:{{ backend_nodeport }}
   become: true
   become_user: "{{ deploy_user }}"
   when: "'Running' not in minikube_status.stdout"

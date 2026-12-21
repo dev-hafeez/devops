@@ -8,13 +8,14 @@ metadata:
     app.kubernetes.io/component: api
     app.kubernetes.io/part-of: devops-semester-project
 spec:
-  # ClusterIP only: the frontend proxies /api requests to backend:4000 inside
-  # the cluster, so the API needs no external exposure. Prometheus reaches it
-  # cross-namespace at backend.devops-app.svc.cluster.local:4000.
-  type: ClusterIP
+  # Frontend proxies /api to backend:4000 inside the cluster. NodePort 30400
+  # exists only so the separate Prometheus host can scrape /metrics; the AWS
+  # security group restricts 30400 to the monitoring server.
+  type: NodePort
   selector:
     app.kubernetes.io/name: backend
   ports:
     - name: http
       port: 4000
       targetPort: 4000
+      nodePort: 30400

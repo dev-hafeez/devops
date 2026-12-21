@@ -20,6 +20,7 @@ deploy_mode: minikube
 frontend_port: 8080
 frontend_nodeport: 30080
 backend_port: 4000
+backend_nodeport: 30400
 postgres_port: 5432
 jenkins_port: 8081
 sonarqube_port: 9000
