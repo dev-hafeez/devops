@@ -9,7 +9,7 @@ COPY src ./src
 RUN npm run build
 
 # ---- Runtime stage (unprivileged nginx, non-root, port 8080) ----
-FROM nginxinc/nginx-unprivileged:stable-alpine
+FROM nginxinc/nginx-unprivileged:mainline-alpine
 # Patch OS packages so the Trivy CRITICAL gate passes between base-image releases
 USER root
 RUN apk upgrade --no-cache
