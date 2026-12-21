@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
 # ---- Dependencies stage ----
-FROM node:20.18-alpine3.20 AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # ---- Runtime stage ----
-FROM node:20.18-alpine3.20 AS runtime
+FROM node:22-alpine AS runtime
 ENV NODE_ENV=production \
     PORT=4000
 WORKDIR /app
