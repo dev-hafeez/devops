@@ -7,6 +7,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 # ---- Runtime stage ----
 FROM node:22-alpine AS runtime
+# Patch OS packages so the Trivy CRITICAL gate passes between base-image releases
+RUN apk upgrade --no-cache
 ENV NODE_ENV=production \
     PORT=4000
 WORKDIR /app
