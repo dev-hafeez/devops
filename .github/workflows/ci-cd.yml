@@ -50,8 +50,8 @@ permissions:
   contents: read
 
 env:
-  FRONTEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/devops-frontend
-  BACKEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/devops-backend
+  FRONTEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'haphice' }}/devops-frontend
+  BACKEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME || 'haphice' }}/devops-backend
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -200,6 +200,8 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+    env:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -210,12 +212,14 @@ jobs:
       - uses: docker/setup-buildx-action@v3
 
       - name: Log in to Docker Hub
+        if: env.DOCKERHUB_TOKEN != ''
         uses: docker/login-action@v3
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          username: ${{ secrets.DOCKERHUB_USERNAME || 'haphice' }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build & push frontend (Docker Hub)
+        if: env.DOCKERHUB_TOKEN != ''
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
@@ -225,6 +229,7 @@ jobs:
             ${{ env.FRONTEND_IMAGE }}:latest
 
       - name: Build & push backend (Docker Hub)
+        if: env.DOCKERHUB_TOKEN != ''
         uses: docker/build-push-action@v6
         with:
           context: ./backend
