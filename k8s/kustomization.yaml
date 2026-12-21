@@ -1,0 +1,36 @@
+# Apply with:  kubectl apply -k k8s/
+# Render only: kubectl kustomize k8s/
+#
+# secret.yaml is intentionally NOT listed here: create it from
+# secret.example.yaml (see that file) and apply it separately, so real
+# secrets are never committed and `kubectl apply -k` cannot overwrite them
+# with placeholders. Apply the secret BEFORE the deployments start, or the
+# backend/db pods will wait in CreateContainerConfigError until it exists.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: devops-app
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - db-pvc.yaml
+  - db-deployment.yaml
+  - db-service.yaml
+  - backend-deployment.yaml
+  - backend-service.yaml
+  - frontend-deployment.yaml
+  - frontend-service.yaml
+  - hpa.yaml
+# Replace the placeholder Docker Hub username here (single place) — or from
+# the CLI, e.g. in CI:  kustomize edit set image \
+#   your-dockerhub-username/devops-backend=<user>/devops-backend:<tag>
+images:
+  - name: your-dockerhub-username/devops-frontend
+    newName: your-dockerhub-username/devops-frontend
+    newTag: latest
+  - name: your-dockerhub-username/devops-backend
+    newName: your-dockerhub-username/devops-backend
+    newTag: latest
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: kustomize
+    includeSelectors: false

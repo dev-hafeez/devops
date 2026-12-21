@@ -1,0 +1,11 @@
+---
+# App/CI server: base setup, Docker, Minikube, the app, Jenkins + SonarQube.
+- name: Configure app/CI server
+  hosts: app
+  become: true
+  roles:
+    - common
+    - docker
+    - minikube
+    - app
+    - ci

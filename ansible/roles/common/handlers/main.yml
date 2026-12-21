@@ -1,0 +1,6 @@
+---
+# No service restarts needed for the common role currently; placeholder so
+# other roles/playbooks can notify a common handler name safely.
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true

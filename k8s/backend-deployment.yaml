@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: devops-app
+  labels:
+    app.kubernetes.io/name: backend
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: devops-semester-project
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: backend
+        app.kubernetes.io/component: api
+        app.kubernetes.io/part-of: devops-semester-project
+      annotations:
+        # Prometheus (monitoring namespace) scrapes /metrics on port 4000.
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /metrics
+        prometheus.io/port: "4000"
+    spec:
+      containers:
+        - name: backend
+          # Placeholder Docker Hub username — replace it, or override via the
+          # images transformer in kustomization.yaml (preferred).
+          image: your-dockerhub-username/devops-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 4000
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - secretRef:
+                name: app-secret
+          env:
+            # Kubernetes expands $(POSTGRES_PASSWORD) from the secret env var
+            # injected by envFrom above, so the password is never written here.
+            - name: DATABASE_URL
+              value: "postgres://taskuser:$(POSTGRES_PASSWORD)@db:5432/taskdb"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 4000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            # CPU request is what the HPA percentage is calculated against.
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

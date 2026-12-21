@@ -1,0 +1,32 @@
+# Copy to terraform.tfvars and fill in your values.
+# terraform.tfvars is gitignored — never commit real keys or personal IPs.
+#   cp terraform.tfvars.example terraform.tfvars
+
+aws_region   = "us-east-1"
+project_name = "devops-semester-project"
+environment  = "dev"
+
+# App/CI server: m7i-flex.large (2 vCPU / 8 GiB) is free-tier eligible on
+# the new credit-based AWS Free Tier. Legacy free-tier accounts only allow
+# t2/t3.micro, which cannot run Minikube + Jenkins + SonarQube.
+app_instance_type        = "m7i-flex.large"
+monitoring_instance_type = "t3.small"
+
+enable_monitoring_instance = true
+enable_ecs                 = false # extra cost — leave off unless demoing ECS
+
+# SSH access: paste the contents of ~/.ssh/id_ed25519.pub, OR set key_name
+# to an existing EC2 key pair name (not both).
+ssh_public_key = "ssh-ed25519 AAAA...replace-me... you@example.com"
+# key_name = "my-existing-key-pair"
+
+# WARNING: restrict this to your own public IP (/32) before applying.
+# 0.0.0.0/0 leaves SSH open to the whole internet.
+allowed_ssh_cidr = "203.0.113.10/32"
+
+root_volume_size            = 40
+monitoring_root_volume_size = 20
+
+# Docker Hub is the primary registry (placeholder until username is known).
+dockerhub_username = "your-dockerhub-username"
+image_tag          = "latest"

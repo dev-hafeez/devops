@@ -1,0 +1,22 @@
+---
+# CI stack on the app server: Jenkins (host port 8081) + SonarQube (9000)
+# via docker-compose.ci.yml in the repo root. Assumes the app role has
+# already cloned the repo into {{ app_dir }} (playbooks/app-server.yml
+# orders app before ci); the clone task below is a safe no-op otherwise.
+- name: Ensure application repository is present
+  ansible.builtin.git:
+    repo: "{{ repo_url }}"
+    dest: "{{ app_dir }}"
+    version: "{{ repo_branch }}"
+    update: false
+  become: true
+  become_user: "{{ deploy_user }}"
+
+- name: Start Jenkins + SonarQube (docker-compose.ci.yml)
+  ansible.builtin.command: docker compose -f docker-compose.ci.yml up -d
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: ci_up
+  changed_when: "'Started' in ci_up.stderr or 'Created' in ci_up.stderr"

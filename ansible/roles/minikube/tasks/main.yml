@@ -1,0 +1,43 @@
+---
+# Install pinned kubectl + Minikube and start a single-node cluster with the
+# Docker driver, sized for the 8 GiB app host (leaves room for Jenkins and
+# SonarQube): --memory=4096 --cpus=2.
+- name: Download kubectl {{ kubectl_version }}
+  ansible.builtin.get_url:
+    url: "https://dl.k8s.io/release/{{ kubectl_version }}/bin/linux/amd64/kubectl"
+    dest: /usr/local/bin/kubectl
+    mode: "0755"
+
+- name: Download Minikube {{ minikube_version }}
+  ansible.builtin.get_url:
+    url: "https://github.com/kubernetes/minikube/releases/download/{{ minikube_version }}/minikube-linux-amd64"
+    dest: /usr/local/bin/minikube
+    mode: "0755"
+
+- name: Check Minikube status
+  ansible.builtin.command: minikube status
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: minikube_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Start Minikube (docker driver, 4 GiB / 2 CPUs)
+  ansible.builtin.command: >-
+    minikube start --driver=docker
+    --memory={{ minikube_memory_mb }} --cpus={{ minikube_cpus }}
+  become: true
+  become_user: "{{ deploy_user }}"
+  when: "'Running' not in minikube_status.stdout"
+  changed_when: true
+
+- name: Enable Minikube addons (metrics-server for HPA, ingress)
+  ansible.builtin.command: "minikube addons enable {{ item }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  loop:
+    - metrics-server
+    - ingress
+  register: addon_result
+  changed_when: "'was successfully enabled' in addon_result.stdout"

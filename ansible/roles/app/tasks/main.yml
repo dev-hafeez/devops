@@ -1,0 +1,81 @@
+---
+# Deploy the task-manager app. deploy_mode (group_vars/all.yml):
+#   minikube (default) -> kubectl apply -k k8s/   (frontend on NodePort 30080)
+#   compose            -> docker compose up -d   (frontend on host port 8080)
+- name: Clone or update application repository
+  ansible.builtin.git:
+    repo: "{{ repo_url }}"
+    dest: "{{ app_dir }}"
+    version: "{{ repo_branch }}"
+    update: true
+  become: true
+  become_user: "{{ deploy_user }}"
+
+- name: Create .env from template
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+  no_log: true # contains secrets; keep values out of Ansible output
+
+# --- Kubernetes deploy -------------------------------------------------------
+- name: Deploy to Minikube
+  when: deploy_mode == "minikube"
+  become: true
+  become_user: "{{ deploy_user }}"
+  block:
+    - name: Create app namespace
+      ansible.builtin.command: kubectl apply -f k8s/namespace.yaml
+      args:
+        chdir: "{{ app_dir }}"
+      register: ns_apply
+      changed_when: "'created' in ns_apply.stdout or 'configured' in ns_apply.stdout"
+
+    # The Secret is created imperatively from Vault values so no secret
+    # file ever exists in the repo (k8s/secret.example.yaml documents it).
+    - name: Create/update app-secret from variables
+      ansible.builtin.shell: |
+        kubectl -n devops-app create secret generic app-secret \
+          --from-literal=POSTGRES_PASSWORD='{{ postgres_password }}' \
+          --from-literal=JWT_SECRET='{{ jwt_secret }}' \
+          --from-literal=DEMO_USER_PASSWORD='{{ demo_user_password }}' \
+          --from-literal=GRAFANA_ADMIN_PASSWORD='{{ grafana_admin_password }}' \
+          --dry-run=client -o yaml | kubectl apply -f -
+      args:
+        chdir: "{{ app_dir }}"
+        executable: /bin/bash
+      register: secret_apply
+      changed_when: "'configured' in secret_apply.stdout or 'created' in secret_apply.stdout"
+      no_log: true
+
+    - name: Apply Kubernetes manifests (kustomize)
+      ansible.builtin.command: kubectl apply -k k8s/
+      args:
+        chdir: "{{ app_dir }}"
+      register: k8s_apply
+      changed_when: "'created' in k8s_apply.stdout or 'configured' in k8s_apply.stdout"
+
+    - name: Wait for backend rollout
+      ansible.builtin.command: >-
+        kubectl -n devops-app rollout status deployment/backend --timeout=300s
+      changed_when: false
+
+    - name: Wait for frontend rollout
+      ansible.builtin.command: >-
+        kubectl -n devops-app rollout status deployment/frontend --timeout=300s
+      changed_when: false
+
+# --- Docker Compose deploy (alternative) -------------------------------------
+- name: Deploy with Docker Compose
+  when: deploy_mode == "compose"
+  become: true
+  become_user: "{{ deploy_user }}"
+  block:
+    - name: Pull and start compose services
+      ansible.builtin.command: docker compose up -d --pull always
+      args:
+        chdir: "{{ app_dir }}"
+      register: compose_up
+      changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr"

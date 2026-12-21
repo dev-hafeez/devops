@@ -1,0 +1,19 @@
+# Non-sensitive configuration only. Secrets live in secret.example.yaml
+# (copy it to secret.yaml, fill in real values, and never commit secret.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: devops-app
+  labels:
+    app.kubernetes.io/part-of: devops-semester-project
+    app.kubernetes.io/managed-by: kustomize
+data:
+  POSTGRES_DB: "taskdb"
+  POSTGRES_USER: "taskuser"
+  PORT: "4000"
+  DEMO_USER_EMAIL: "demo@example.com"
+  # Service discovery inside the cluster: backend reaches PostgreSQL at db:5432.
+  DB_HOST: "db"
+  DB_PORT: "5432"
+  NODE_ENV: "production"

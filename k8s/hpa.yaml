@@ -1,0 +1,51 @@
+# HorizontalPodAutoscalers. Requires metrics-server in the cluster:
+#   minikube addons enable metrics-server
+# (the Ansible minikube role enables it). Without metrics-server the HPA
+# shows <unknown> for CPU and never scales.
+# Note: HPA owns the replica count between min and max once applied; the
+# `replicas: 2` in the Deployments is only the starting value.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+  namespace: devops-app
+  labels:
+    app.kubernetes.io/name: backend
+    app.kubernetes.io/part-of: devops-semester-project
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: frontend
+  namespace: devops-app
+  labels:
+    app.kubernetes.io/name: frontend
+    app.kubernetes.io/part-of: devops-semester-project
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: frontend
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

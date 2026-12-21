@@ -1,0 +1,8 @@
+---
+- name: Restart app compose stack
+  ansible.builtin.command: docker compose up -d
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: true

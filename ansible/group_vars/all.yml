@@ -1,0 +1,49 @@
+---
+# Shared variables for all hosts. No real secrets here — use Ansible Vault
+# (see README.md) for postgres_password / jwt_secret / grafana_admin_password.
+repo_url: "https://github.com/dev-hafeez/devops-semester-project.git"
+repo_branch: main
+app_dir: /opt/devops-app
+deploy_user: ubuntu
+
+# Docker Hub is the primary registry; replace the placeholder username.
+dockerhub_username: your-dockerhub-username
+image_tag: latest
+frontend_image: "{{ dockerhub_username }}/devops-frontend:{{ image_tag }}"
+backend_image: "{{ dockerhub_username }}/devops-backend:{{ image_tag }}"
+
+# App deploy mode on the app server: "minikube" (kubectl apply -k k8s/) or
+# "compose" (docker compose up). Kubernetes is the default/demo path.
+deploy_mode: minikube
+
+# Ports (must match k8s/, terraform/ and the compose files)
+frontend_port: 8080
+frontend_nodeport: 30080
+backend_port: 4000
+postgres_port: 5432
+jenkins_port: 8081
+sonarqube_port: 9000
+grafana_port: 3000
+prometheus_port: 9090
+
+# App configuration (non-secret)
+postgres_db: taskdb
+postgres_user: taskuser
+demo_user_email: demo@example.com
+
+# --- Secrets: PLACEHOLDERS ONLY. Override with Ansible Vault. ---
+postgres_password: "CHANGE_ME_postgres_password"
+jwt_secret: "CHANGE_ME_long_random_jwt_secret"
+demo_user_password: "demo1234"
+grafana_admin_password: "CHANGE_ME_grafana_admin_password"
+
+# Pinned tool versions (minikube role)
+kubectl_version: "v1.31.0"
+minikube_version: "v1.34.0"
+# Minikube sizing on the 8 GiB app host: leave room for Jenkins/SonarQube.
+minikube_memory_mb: 4096
+minikube_cpus: 2
+
+# 4 GB swap on the small free-tier hosts (common role)
+swap_file_path: /swapfile
+swap_file_size: 4G

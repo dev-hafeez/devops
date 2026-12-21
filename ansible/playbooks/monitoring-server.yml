@@ -1,0 +1,10 @@
+---
+# Monitoring server (separate from CI/CD): base setup, Docker, Prometheus +
+# Grafana via Docker Compose.
+- name: Configure monitoring server
+  hosts: monitoring
+  become: true
+  roles:
+    - common
+    - docker
+    - monitoring

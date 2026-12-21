@@ -1,0 +1,8 @@
+---
+# Full setup: app/CI server first, then the separate monitoring server.
+#   ansible-playbook playbooks/site.yml
+- name: Configure app/CI server
+  ansible.builtin.import_playbook: app-server.yml
+
+- name: Configure monitoring server
+  ansible.builtin.import_playbook: monitoring-server.yml

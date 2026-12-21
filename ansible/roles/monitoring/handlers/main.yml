@@ -1,0 +1,8 @@
+---
+- name: Restart monitoring compose stack
+  ansible.builtin.command: docker compose -f docker-compose.monitoring.yml up -d --force-recreate prometheus
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: true

@@ -1,0 +1,9 @@
+# Monitoring runs in its own namespace, separate from the app (devops-app)
+# and from CI/CD — mirroring the separate monitoring EC2 in Terraform.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    app.kubernetes.io/part-of: devops-semester-project
+    app.kubernetes.io/managed-by: kustomize

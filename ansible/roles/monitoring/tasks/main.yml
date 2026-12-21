@@ -1,0 +1,60 @@
+---
+# Monitoring stack on its own server (separate from CI/CD):
+# Prometheus (9090) + Grafana (3000) via docker-compose.monitoring.yml.
+#
+# Scrape target: the repo's monitoring/prometheus.yml targets
+# host.docker.internal:4000, which only works when Prometheus runs on the
+# same host as the backend. Here Prometheus is on a separate EC2, so we
+# template monitoring/prometheus.yml with the APP server's address.
+# Prefer the app server's PRIVATE IP (VPC-internal; Terraform's app
+# security group allows port 4000 from the monitoring security group):
+# set app_server_private_ip in inventory/group_vars, otherwise the app
+# host's ansible_host from the inventory is used.
+- name: Determine app server address for Prometheus scrape target
+  ansible.builtin.set_fact:
+    app_server_address: >-
+      {{ app_server_private_ip
+         | default(hostvars[groups['app'][0]]['ansible_host']) }}
+  when: groups['app'] | length > 0
+
+- name: Clone or update application repository
+  ansible.builtin.git:
+    repo: "{{ repo_url }}"
+    dest: "{{ app_dir }}"
+    version: "{{ repo_branch }}"
+    update: true
+  become: true
+  become_user: "{{ deploy_user }}"
+
+- name: Ensure .env exists for compose interpolation
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../roles/app/templates/env.j2"
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+  no_log: true
+
+- name: Template Prometheus config with app-server scrape target
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ app_dir }}/monitoring/prometheus.yml"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0644"
+  notify: Restart monitoring compose stack
+  # NOTE (minikube deploy_mode): the backend Service is ClusterIP-only, so
+  # app-server:4000 is reachable on the host only in compose deploy mode.
+  # In minikube mode either use the in-cluster monitoring namespace
+  # (k8s/monitoring/, scrapes backend.devops-app.svc.cluster.local:4000)
+  # or expose the backend on the app host, e.g.:
+  #   kubectl -n devops-app port-forward --address 0.0.0.0 svc/backend 4000:4000
+
+- name: Start Prometheus + Grafana (docker-compose.monitoring.yml)
+  ansible.builtin.command: docker compose -f docker-compose.monitoring.yml up -d
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: monitoring_up
+  changed_when: "'Started' in monitoring_up.stderr or 'Created' in monitoring_up.stderr"
