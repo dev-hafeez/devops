@@ -29,7 +29,7 @@ spec:
           # Placeholder Docker Hub username — replace it, or override via the
           # images transformer in kustomization.yaml (preferred).
           image: haphice/devops-backend:latest
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 4000

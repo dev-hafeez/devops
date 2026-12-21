@@ -50,6 +50,25 @@
       changed_when: "'configured' in secret_apply.stdout or 'created' in secret_apply.stdout"
       no_log: true
 
+    # Build images on the host and load them into Minikube so the first
+    # deploy works before CI has pushed anything to Docker Hub. Once the
+    # pipeline pushes haphice/devops-*:latest, pods pull from the registry
+    # (imagePullPolicy: IfNotPresent + CI image tag updates).
+    - name: Build frontend and backend images on the host
+      ansible.builtin.command: >-
+        docker build -t {{ item.image }} {{ item.context }}
+      args:
+        chdir: "{{ app_dir }}"
+      loop:
+        - { image: "{{ frontend_image }}", context: "./frontend" }
+        - { image: "{{ backend_image }}", context: "./backend" }
+      changed_when: true
+
+    - name: Load images into Minikube
+      ansible.builtin.command: >-
+        minikube image load {{ frontend_image }} {{ backend_image }}
+      changed_when: true
+
     - name: Apply Kubernetes manifests (kustomize)
       ansible.builtin.command: kubectl apply -k k8s/
       args:
