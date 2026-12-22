@@ -112,7 +112,7 @@ body {
 .hint code { background: #f1f5f9; padding: 0.1rem 0.35rem; border-radius: 6px; }
 .muted { color: var(--muted); }
 
-.item-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.item-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; min-height: 1rem; }
 .item-row {
   display: flex;
   justify-content: space-between;
