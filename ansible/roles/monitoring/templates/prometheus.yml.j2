@@ -23,7 +23,15 @@ scrape_configs:
     static_configs:
       - targets: ["{{ app_server_address }}:{{ backend_nodeport | default(30400) }}"]
 
-  # Optional node-exporter on the app server (host port 9100):
-  # - job_name: node-exporter
-  #   static_configs:
-  #     - targets: ["{{ app_server_address }}:9100"]
+  # Host + container metrics for the Grafana dashboard. node-exporter and
+  # cAdvisor run in this same monitoring compose stack, so they are
+  # reachable by service name. Without these jobs the Host CPU/Memory and
+  # Container panels show "No data" on EC2 (they worked locally, where
+  # monitoring/prometheus.yml already had both jobs).
+  - job_name: node-exporter
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
