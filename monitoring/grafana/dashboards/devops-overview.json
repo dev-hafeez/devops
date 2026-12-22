@@ -264,7 +264,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[5m])) * 100",
+          "expr": "(sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[5m])) or sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=\"\"}[5m]))) * 100",
           "legendFormat": "{{name}}",
           "refId": "A"
         }
@@ -297,7 +297,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (name) (container_memory_usage_bytes{name!=\"\"})",
+          "expr": "sum by (name) (container_memory_usage_bytes{name!=\"\"}) or sum by (container_label_com_docker_compose_service) (container_memory_usage_bytes{container_label_com_docker_compose_service!=\"\"})",
           "legendFormat": "{{name}}",
           "refId": "A"
         }

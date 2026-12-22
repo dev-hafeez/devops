@@ -43,3 +43,31 @@
     - ingress
   register: addon_result
   changed_when: "'was successfully enabled' in addon_result.stdout"
+
+# Autostart after EC2 stop/start: Minikube does not come back on its own
+# after a reboot, which left the app down on 2026-12-22 until started by hand.
+- name: Install Minikube autostart systemd unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/minikube-autostart.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Start Minikube after boot
+      After=docker.service
+      Requires=docker.service
+
+      [Service]
+      Type=oneshot
+      User={{ deploy_user }}
+      ExecStart=/usr/local/bin/minikube start
+      RemainAfterExit=yes
+      TimeoutStartSec=600
+
+      [Install]
+      WantedBy=multi-user.target
+
+- name: Enable Minikube autostart
+  ansible.builtin.systemd:
+    name: minikube-autostart
+    enabled: true
+    daemon_reload: true
