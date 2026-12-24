@@ -74,6 +74,6 @@ function requireAuth(req, res, next) {
   }
   req.user = { email: payload.sub || payload.email };
   return next();
-}
+}asdkasdkjasj
 
 module.exports = { signToken, verifyToken, requireAuth, getDemoUser, timingSafeStringEqual };
