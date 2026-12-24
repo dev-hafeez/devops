@@ -9,6 +9,8 @@ const counters = new Map(); // key: method|route|status -> count
 const buckets = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
 // key: method|route -> { bucketCounts: [], sum, count }
 const histograms = new Map();
+// App-level counters so Grafana shows the APPLICATION, not just the host.
+const appCounters = { app_logins_total: 0, app_items_created_total: 0, app_items_deleted_total: 0 };
 
 function normalizeRoute(req) {
   // Prefer matched route pattern; fall back to path with numeric ids collapsed.
@@ -37,6 +39,10 @@ function observe(req, res, durationSeconds) {
   buckets.forEach((le, i) => {
     if (durationSeconds <= le) h.bucketCounts[i] += 1;
   });
+
+  if (method === 'POST' && route === '/api/auth/login' && res.statusCode === 200) appCounters.app_logins_total += 1;
+  if (method === 'POST' && route === '/api/items' && res.statusCode < 300) appCounters.app_items_created_total += 1;
+  if (method === 'DELETE' && route.startsWith('/api/items') && res.statusCode < 300) appCounters.app_items_deleted_total += 1;
 }
 
 function metricsMiddleware(req, res, next) {
@@ -82,6 +88,12 @@ function renderMetrics() {
     lines.push(
       `http_request_duration_seconds_count{method="${escapeLabel(method)}",route="${escapeLabel(route)}"} ${h.count}`
     );
+  }
+
+  for (const [name, value] of Object.entries(appCounters)) {
+    lines.push(`# HELP ${name} Application counter ${name}.`);
+    lines.push(`# TYPE ${name} counter`);
+    lines.push(`${name} ${value}`);
   }
 
   const uptime = (Date.now() - startTime) / 1000;
