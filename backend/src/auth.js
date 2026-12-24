@@ -4,14 +4,14 @@ const crypto = require('node:crypto');
 
 function getSecret() {
   return process.env.JWT_SECRET || 'change-me-in-production';
-}
+}asbdbasbasbd
 
 function getDemoUser() {
   return {
     email: process.env.DEMO_USER_EMAIL || 'demo@example.com',
     password: process.env.DEMO_USER_PASSWORD || 'demo1234',
   };
-}
+}ababababab
 
 function base64url(input) {
   return Buffer.from(input).toString('base64url');
