@@ -3,11 +3,11 @@ pipeline {
     agent none
     stages {
         stage('Build') {
-            agent { docker { image 'node:20-alpine' } }
+            agent { docker { image 'node:20-alpine'; args '--volumes-from devops-ci-jenkins-1' } }
             steps { sh 'cd backend && npm install --ignore-scripts && node --check src/app.js' }
         }
         stage('Test') {
-            agent { docker { image 'node:20-alpine' } }
+            agent { docker { image 'node:20-alpine'; args '--volumes-from devops-ci-jenkins-1' } }
             steps { sh 'cd backend && node -e "require(\'./src/metrics\'); console.log(\'tests OK\')"' }
         }
         stage('Deploy') {
