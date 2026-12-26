@@ -1,0 +1,18 @@
+// Lab Assignment 7 - Approach 1: Running Docker inside Jenkins
+pipeline {
+    agent any
+    stages {
+        stage('Build') {
+            steps { sh 'docker build -t devops-app:latest ./backend' }
+        }
+        stage('Test') {
+            steps { sh 'docker run --rm devops-app:latest node -e "require(\'./src/metrics\'); console.log(\'backend loads OK\')"' }
+        }
+        stage('Deploy') {
+            steps {
+                sh 'docker rm -f devops-container || true'
+                sh 'docker run -d --name devops-container -p 8000:4000 devops-app:latest'
+            }
+        }
+    }
+}

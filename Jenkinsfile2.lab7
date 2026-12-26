@@ -1,0 +1,22 @@
+// Lab Assignment 7 - Approach 2: Docker as Build Agent
+pipeline {
+    agent none
+    stages {
+        stage('Build') {
+            agent { docker { image 'node:20-alpine' } }
+            steps { sh 'cd backend && npm install --ignore-scripts && node --check src/app.js' }
+        }
+        stage('Test') {
+            agent { docker { image 'node:20-alpine' } }
+            steps { sh 'cd backend && node -e "require(\'./src/metrics\'); console.log(\'tests OK\')"' }
+        }
+        stage('Deploy') {
+            agent any
+            steps {
+                sh 'docker build -t devops-app:latest ./backend'
+                sh 'docker rm -f devops-container || true'
+                sh 'docker run -d --name devops-container -p 8000:4000 devops-app:latest'
+            }
+        }
+    }
+}
