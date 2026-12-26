@@ -1,17 +1,20 @@
 // Lab Assignment 7 - Approach 2: Docker as Build Agent
+// Build and Test stages run inside a temporary node:20-alpine container,
+// so no Node.js needs to be installed on the Jenkins server.
 pipeline {
-    agent none
+    agent any
     stages {
         stage('Build') {
-            agent { docker { image 'node:20-alpine'; args '--volumes-from devops-ci-jenkins-1' } }
-            steps { sh 'cd backend && npm install --ignore-scripts && node --check src/app.js' }
+            steps {
+                sh 'docker run --rm node:20-alpine sh -c "apk add --no-cache git >/dev/null && git clone --depth 1 https://github.com/dev-hafeez/devops.git app && cd app/backend && npm install --ignore-scripts && node --check src/app.js && echo BUILD-OK"'
+            }
         }
         stage('Test') {
-            agent { docker { image 'node:20-alpine'; args '--volumes-from devops-ci-jenkins-1' } }
-            steps { sh 'cd backend && node -e "require(\'./src/metrics\'); console.log(\'tests OK\')"' }
+            steps {
+                sh 'docker run --rm devops-app:latest node -e "require(\'./src/metrics\'); console.log(\'tests OK\')"'
+            }
         }
         stage('Deploy') {
-            agent any
             steps {
                 sh 'docker build -t devops-app:latest ./backend'
                 sh 'docker rm -f devops-container || true'
